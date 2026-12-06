@@ -55,26 +55,26 @@ public class Heuristics {
         return best;
     }
 
+
     // C-LOOK
     // Ties on the same track go to the earlier arrival.
-    public Request cLook(List<Request> requests, double currTrack) {
-        Request ahead = null;
-        Request min = null;
+    public Request cLook(List<Request> requests, double currTrack, boolean goingLeft) {
+        Request best = null;
+
         for (Request req : requests) {
             int track = req.track();
-            if (track >= currTrack && (ahead == null || track < ahead.track() || (track == ahead.track() && req.compareTo(ahead) < 0))) {
-                ahead = req;
+            if (goingLeft) {
+                if (track <= currTrack && (best == null || track < best.track() || (track == best.track() && req.compareTo(best) < 0))) {
+                    best = req;
+                }
+            } 
+            else {
+                if (track >= currTrack && (best == null || track < best.track() || (track == best.track() && req.compareTo(best) < 0))) {
+                    best = req;
+                }
             }
-            if (min == null || track < min.track() || (track == min.track() && req.compareTo(min) < 0)) {
-                min = req;
-            }
         }
-        if(ahead != null){
-            return ahead;
-        }
-        else{
-            return min;
-        }
+        return best;
     }
 
     // Assumes ALL requests are passed in as pending

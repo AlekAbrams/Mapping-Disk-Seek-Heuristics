@@ -170,7 +170,11 @@ public class Main {
                     Request r = hs.look(pending, head, dir < 0);
                     return r != null ? r : hs.look(pending, head, dir > 0);
                 };
-                case C_LOOK  -> (pending, head, dir) -> hs.cLook(pending, head);
+                case C_LOOK    -> (pending, head, dir) -> {
+                    // keep sweeping in the current direction; reverse when nothing is left that way
+                    Request r = hs.cLook(pending, head, dir < 0);
+                    return r != null ? r : hs.cLook(pending, head, dir > 0);
+                };
                 case OPTIMAL -> (pending, head, dir) -> hs.optimal(pending, head);
             };
             List<Request> input = reqs;
