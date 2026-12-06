@@ -25,8 +25,6 @@
 
 import java.util.*;
 
-record Request(double time, int track) {}
-
 enum GlobalSpread { UNIFORM, BELL, REVERSE_BELL, LEFT_SKEW, RIGHT_SKEW }
 enum LocalSpread  { RANDOM, CLUSTERED, REVERSE_CLUSTERED }
 
@@ -39,10 +37,10 @@ class RequestGenerator {
     }
     //makes an array of weights: higher number means more likely, lower number means less likely
     //This part not random
-    double[] baseweights(GlobalSpread g) {
+    double[] baseWeights(GlobalSpread g) {
         double[] w = new double[TRACKS];
-        double mid = (TRACKS-1)/2;
-        double sigma = (TRACKS-1)/6;
+        double mid = (TRACKS - 1) / 2.0;
+        double sigma = (TRACKS - 1) / 6.0;
         for (int i = 0; i < TRACKS; i++) {
             double x = (i + 0.5) / TRACKS; // 0-1, never exactly 0 or 1
             double bell = Math.exp(-Math.pow(i - mid, 2) / (2 * sigma * sigma));
@@ -89,7 +87,7 @@ class RequestGenerator {
     }
 
 
-        List<Request> generate(int n, GlobalSpread g, LocalSpread l,
+    List<Request> generate(int n, GlobalSpread g, LocalSpread l,
                            int minCluster, int maxCluster, double spread,
                            double gapInCluster, double gapBetweenClusters) {
         double[] base = baseWeights(g);
@@ -108,15 +106,12 @@ class RequestGenerator {
             if (prev < 0){
                 w = base;
             } else {
-                w =localWeights(base, l, prev, spread);
+                w = localWeights(base, l, prev, spread);
             }
             int track = sample(w);
 
-            if (newCluster){
-                expGap(gapBetweenClusters);
-            } else {
-                expGap(gapInCluster);
-            }
+            // advance the clock so arrival times actually increase
+            t += newCluster ? expGap(gapBetweenClusters) : expGap(gapInCluster);
             out.add(new Request(t, track));
 
             prev = track;
