@@ -1,13 +1,19 @@
 // Simulates the heuristics from disk seek when given a heuristic and a list of requests.
 //main
 
+import java.io.FileWriter;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 // Which disk-scheduling heuristic to run.
-enum Heuristic { FCFS, SSTF, SCAN, C_SCAN, LOOK, C_LOOK }
+// OPTIMAL is an offline baseline: every request is treated as pending at t=0.
+enum Heuristic { FCFS, SSTF, LOOK, C_LOOK, OPTIMAL }
 
 // The shape every heuristic method must have:
 // given the requests that have arrived, the head position and direction,
@@ -136,26 +142,59 @@ public class Main {
         System.out.printf("global=%s local=%s cluster=%d-%d spread=%.1f gapin=%.2f gapout=%.2f n=%d seed=%d%n",
                 g, l, minCluster, maxCluster, spread, gapIn, gapOut, n, seed);
 
+        // Optional CSV output: rows are appended, header written only if the file is new/empty
+        PrintWriter csv = null;
+        String csvPath = opts.get("csv");
+        if (csvPath != null) {
+            try {
+                Path p = Path.of(csvPath);
+                boolean fresh = !Files.exists(p) || Files.size(p) == 0;
+                csv = new PrintWriter(new FileWriter(csvPath, true));
+                if (fresh) {
+                    csv.println("heuristic,global,local,cluster_min,cluster_max,spread,gapin,gapout,timepertrack,start,n,seed,total_seek,avg_wait,max_wait,end_time");
+                }
+            } catch (IOException e) {
+                System.err.println("Could not open csv file: " + e.getMessage());
+                System.exit(1);
+            }
+        }
+
         // Run all the heuristics that were assigned
         for (Heuristic h : toRun) {
+            Heuristics hs = new Heuristics();
             HeuristicFn fn = switch (h) {
-                case FCFS   -> Heuristics::fcfs;
-                case SSTF   -> Heuristics::sstf;
-                case SCAN   -> Heuristics::scan;
-                case C_SCAN -> Heuristics::cScan;
-                case LOOK   -> Heuristics::look;
-                case C_LOOK -> Heuristics::cLook;
+                case FCFS    -> (pending, head, dir) -> hs.fcfs(pending);
+                case SSTF    -> (pending, head, dir) -> hs.sstf(pending, head);
+                case LOOK    -> (pending, head, dir) -> {
+                    // keep sweeping in the current direction; reverse when nothing is left that way
+                    Request r = hs.look(pending, head, dir < 0);
+                    return r != null ? r : hs.look(pending, head, dir > 0);
+                };
+                case C_LOOK  -> (pending, head, dir) -> hs.cLook(pending, head);
+                case OPTIMAL -> (pending, head, dir) -> hs.optimal(pending, head);
             };
-            SimResult r = Simulator.run(reqs, fn, startTrack, timePerTrack);
+            List<Request> input = reqs;
+            if (h == Heuristic.OPTIMAL) {
+                // optimal assumes all requests are pending up front, so drop arrival times
+                input = new ArrayList<>();
+                for (Request q : reqs) input.add(new Request(0, q.track()));
+            }
+            SimResult r = Simulator.run(input, fn, startTrack, timePerTrack);
             System.out.printf("%-7s totalSeek=%10.1f  avgWait=%8.2f  maxWait=%8.2f  endTime=%10.2f%n",
                     h, r.totalSeek(), r.avgWait(), r.maxWait(), r.endTime());
+            if (csv != null) {
+                csv.printf(java.util.Locale.ROOT, "%s,%s,%s,%d,%d,%s,%s,%s,%s,%d,%d,%d,%s,%s,%s,%s%n",
+                        h, g, l, minCluster, maxCluster, spread, gapIn, gapOut, timePerTrack, startTrack, n, seed,
+                        r.totalSeek(), r.avgWait(), r.maxWait(), r.endTime());
+            }
         }
+        if (csv != null) csv.close();
     }
 
     static void printUsage() {
         System.err.println("""
             Usage: java Main key=value ...
-              heuristic=    fcfs | sstf | scan | c_scan | look | c_look | all   (default fcfs)
+              heuristic=    fcfs | sstf | look | c_look | optimal | all          (default fcfs)
               global=       uniform | bell | reverse_bell | left_skew | right_skew (default uniform)
               local=        random | clustered | reverse_clustered              (default random)
               cluster=      cluster size, e.g. 5 or 3-8                          (default 1)
@@ -166,6 +205,7 @@ public class Main {
               n=            number of requests                                   (default 1000)
               start=        starting head track                                  (default 50)
               seed=         random seed                                          (default 42)
+              csv=          file to append results to (header added if new)
             """);
     }
 }

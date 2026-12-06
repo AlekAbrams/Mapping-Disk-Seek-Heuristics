@@ -19,12 +19,12 @@ public class Heuristics {
     }
 
     // Shortest seek time first. Ties in distance go to the earlier arrival.
-    public Request sstf(List<Request> requests, int currTrack) {
+    public Request sstf(List<Request> requests, double currTrack) {
         Request closest = null;
-        int bestDist = Integer.MAX_VALUE;
+        double bestDist = Double.MAX_VALUE;
 
         for (Request req : requests) {
-            int dist = Math.abs(currTrack - req.getTrack());
+            double dist = Math.abs(currTrack - req.track());
             if (dist < bestDist || (dist == bestDist && req.compareTo(closest) < 0)) {
                 bestDist = dist;
                 closest = req;
@@ -36,18 +36,18 @@ public class Heuristics {
     // LOOK
     // Returns null if nothing in that direction
     // Ties on the same track go to the earlier arrival.
-    public Request look(List<Request> requests, int currTrack, boolean goingLeft) {
+    public Request look(List<Request> requests, double currTrack, boolean goingLeft) {
         Request best = null;
 
         for (Request req : requests) {
-            int track = req.getTrack();
+            int track = req.track();
             if (goingLeft) {
-                if (track <= currTrack && (best == null || track > best.getTrack() || (track == best.getTrack() && req.compareTo(best) < 0))) {
+                if (track <= currTrack && (best == null || track > best.track() || (track == best.track() && req.compareTo(best) < 0))) {
                     best = req;
                 }
             } 
             else {
-                if (track >= currTrack && (best == null || track < best.getTrack() || (track == best.getTrack() && req.compareTo(best) < 0))) {
+                if (track >= currTrack && (best == null || track < best.track() || (track == best.track() && req.compareTo(best) < 0))) {
                     best = req;
                 }
             }
@@ -57,15 +57,15 @@ public class Heuristics {
 
     // C-LOOK
     // Ties on the same track go to the earlier arrival.
-    public Request cLook(List<Request> requests, int currTrack) {
+    public Request cLook(List<Request> requests, double currTrack) {
         Request ahead = null;
         Request min = null;
         for (Request req : requests) {
-            int track = req.getTrack();
-            if (track >= currTrack && (ahead == null || track < ahead.getTrack() || (track == ahead.getTrack() && req.compareTo(ahead) < 0))) {
+            int track = req.track();
+            if (track >= currTrack && (ahead == null || track < ahead.track() || (track == ahead.track() && req.compareTo(ahead) < 0))) {
                 ahead = req;
             }
-            if (min == null || track < min.getTrack() || (track == min.getTrack() && req.compareTo(min) < 0)) {
+            if (min == null || track < min.track() || (track == min.track() && req.compareTo(min) < 0)) {
                 min = req;
             }
         }
@@ -79,14 +79,14 @@ public class Heuristics {
 
     // Assumes ALL requests are passed in as pending
     // and the caller removes each served request before the next call.
-    public Request optimal(List<Request> requests, int currTrack) {
+    public Request optimal(List<Request> requests, double currTrack) {
         if (requests.isEmpty()) return null;
 
         int min = Integer.MAX_VALUE; 
         int max = Integer.MIN_VALUE;
         for (Request req : requests) {
-            min = Math.min(min, req.getTrack());
-            max = Math.max(max, req.getTrack());
+            min = Math.min(min, req.track());
+            max = Math.max(max, req.track());
         }
 
         // go to the nearer end first
