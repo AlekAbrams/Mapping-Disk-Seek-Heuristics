@@ -20,3 +20,13 @@ by the end of the week I hope to have finished making graphs for the presentatio
 What elements might impede me from accomplishing my goals for the week?
 other projects 
 stress
+
+12/9
+What did I accomplish since our last meeting?
+I created several graphs and worked on my part of the slideshow
+
+What do I hope to have done by the end of the week?
+By the end of the week I hope to have finished the visualization of our program running, or at least have something like it.
+
+What elements might impede me from accomplishing my goals for the week?
+Stress from finals week

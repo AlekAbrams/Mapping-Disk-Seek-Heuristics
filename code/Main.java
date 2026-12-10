@@ -29,7 +29,14 @@ record SimResult(double totalSeek, double avgWait, double maxWait, double endTim
 // Event-driven simulation: re-runs the heuristic every time a request
 // arrives or a request is completed.
 class Simulator {
-    static SimResult run(List<Request> all, HeuristicFn fn, int startTrack, double timePerTrack) {
+    //method for logging information to a trace for the csv later
+    static void log(PrintWriter trace, String label, String kind, double time, double track) {
+        if (trace != null) {
+            trace.println(label + "," + kind + "," + time + "," + track);
+        }    
+    }
+    
+    static SimResult run(List<Request> all, HeuristicFn fn, int startTrack, double timePerTrack, PrintWriter trace, String label) {
         List<Request> pending = new ArrayList<>();
         int nextArrival = 0; // index of the next request not yet "made"
         double t = 0;
@@ -39,6 +46,12 @@ class Simulator {
         double maxWait = 0;
         int dir = 1;
         int done = 0;
+
+        //logs arrivals and initials for the animation
+        log(trace, label, "head", 0, head);
+        for (Request r : all){
+            log(trace, label, "arrive", r.time(), r.track());
+        }
 
         while (done < all.size()) {
             // Add every request whose time has come
@@ -50,6 +63,7 @@ class Simulator {
             // Nothing to do: skip ahead to the next arrival
             if (pending.isEmpty()) {
                 t = all.get(nextArrival).time();
+                log(trace, label, "head", t, head);
                 continue;
             }
 
@@ -76,11 +90,20 @@ class Simulator {
                 head += dir * moved;
                 totalSeek += moved;
                 t = nextArrivalTime;
+
+                //logs arm movement
+                log(trace, label, "head", t, head);
+
             } else {
                 // Reached the target: complete it
                 head = target.track();
                 totalSeek += dist;
                 t = reachTime;
+
+                //logs arm movement
+                log(trace, label, "head", t, head);
+                log(trace, label, "served", t, head);
+
                 pending.remove(target);
                 double wait = t - target.time();
                 totalWait += wait;
@@ -159,6 +182,19 @@ public class Main {
             }
         }
 
+        //Creates trace that will keep track of the animation via the logs
+        PrintWriter trace = null;
+        String tracePath = opts.get("trace");
+        if (tracePath != null) {
+            try {
+                trace = new PrintWriter(new FileWriter(tracePath));
+                trace.println("heuristic,kind,time,track");
+            } catch (IOException e) {
+                System.err.println("Could not open trace file: " + e.getMessage());
+                System.exit(1);
+            }
+        }
+
         // Run all the heuristics that were assigned
         for (Heuristic h : toRun) {
             Heuristics hs = new Heuristics();
@@ -183,7 +219,7 @@ public class Main {
                 input = new ArrayList<>();
                 for (Request q : reqs) input.add(new Request(0, q.track()));
             }
-            SimResult r = Simulator.run(input, fn, startTrack, timePerTrack);
+            SimResult r = Simulator.run(input, fn, startTrack, timePerTrack, trace, h.name());            
             System.out.printf("%-7s totalSeek=%10.1f  avgWait=%8.2f  maxWait=%8.2f  endTime=%10.2f%n",
                     h, r.totalSeek(), r.avgWait(), r.maxWait(), r.endTime());
             if (csv != null) {
@@ -193,6 +229,7 @@ public class Main {
             }
         }
         if (csv != null) csv.close();
+        if (trace != null) trace.close();
     }
 
     static void printUsage() {
