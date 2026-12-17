@@ -56,25 +56,12 @@ public class Heuristics {
     }
 
 
-    // C-LOOK
+    // C-LOOK: always sweeps left, serving the nearest request at or left of the head.
+    // Returns null when nothing is left of the head (we're at the far left);
+    // the simulator then springs the head back to the highest possible track.
     // Ties on the same track go to the earlier arrival.
-    public Request cLook(List<Request> requests, double currTrack, boolean goingLeft) {
-        Request best = null;
-
-        for (Request req : requests) {
-            int track = req.track();
-            if (goingLeft) {
-                if (track <= currTrack && (best == null || track < best.track() || (track == best.track() && req.compareTo(best) < 0))) {
-                    best = req;
-                }
-            } 
-            else {
-                if (track >= currTrack && (best == null || track < best.track() || (track == best.track() && req.compareTo(best) < 0))) {
-                    best = req;
-                }
-            }
-        }
-        return best;
+    public Request cLook(List<Request> requests, double currTrack) {
+        return look(requests, currTrack, true);
     }
 
     // Assumes ALL requests are passed in as pending
