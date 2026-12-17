@@ -1,0 +1,2 @@
+heuristic,global,local,cluster_min,cluster_max,spread,gapin,gapout,timepertrack,start,n,seed,total_seek,avg_wait,max_wait,end_time
+C_LOOK,UNIFORM,RANDOM,1,1,5.0,1.0,1.0,1.0,50,1000,42,1131.0,96.9930497183273,197.86552036473483,1131.0491264911152

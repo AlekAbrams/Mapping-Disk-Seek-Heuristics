@@ -55,6 +55,12 @@ class Simulator {
 
             // Ask the heuristic where to go
             Request target = fn.next(pending, head, dir);
+            if (target == null) {
+                // C-LOOK spring return: head snaps to the highest possible track.
+                // The spring is imprecise, so it costs no seek distance or time.
+                head = RequestGenerator.TRACKS - 1;
+                target = fn.next(pending, head, dir);
+            }
             double dist = Math.abs(target.track() - head);
             if (target.track() > head) {
                 dir = 1;
@@ -170,11 +176,8 @@ public class Main {
                     Request r = hs.look(pending, head, dir < 0);
                     return r != null ? r : hs.look(pending, head, dir > 0);
                 };
-                case C_LOOK    -> (pending, head, dir) -> {
-                    // keep sweeping in the current direction; reverse when nothing is left that way
-                    Request r = hs.cLook(pending, head, dir < 0);
-                    return r != null ? r : hs.cLook(pending, head, dir > 0);
-                };
+                // always sweeps left; at the far left, the simulator springs the head to the max track
+                case C_LOOK  -> (pending, head, dir) -> hs.cLook(pending, head);
                 case OPTIMAL -> (pending, head, dir) -> hs.optimal(pending, head);
             };
             List<Request> input = reqs;
