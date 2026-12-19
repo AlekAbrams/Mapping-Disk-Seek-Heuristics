@@ -36,6 +36,7 @@ public class Heuristics {
     // LOOK
     // Returns null if nothing in that direction
     // Ties on the same track go to the earlier arrival.
+    // Alek: note that I reused this for clook left = true
     public Request look(List<Request> requests, double currTrack, boolean goingLeft) {
         Request best = null;
 
@@ -56,11 +57,8 @@ public class Heuristics {
     }
 
 
-    // C-LOOK: always sweeps left, serving the nearest request at or left of the head.
-    // Returns null when nothing is left of the head (we're at the far left);
-    // the simulator then springs the head back to the highest possible track.
-    // Ties on the same track go to the earlier arrival.
     public Request cLook(List<Request> requests, double currTrack) {
+        // Clook is just the same thing as look going left
         return look(requests, currTrack, true);
     }
 

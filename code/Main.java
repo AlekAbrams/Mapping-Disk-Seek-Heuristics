@@ -15,7 +15,6 @@ enum Heuristic { FCFS, SSTF, LOOK, C_LOOK, OPTIMAL }
 
 // All the heuristics should be consistent
 // given the available requests, where the head is, and which direction the head is moving, return where to go.
-@FunctionalInterface
 interface HeuristicFn {
     Request next(List<Request> pending, double head, int direction);
 }
