@@ -43,42 +43,51 @@ class RequestGenerator {
         double sigma = (TRACKS - 1) / 6.0;
         for (int i = 0; i < TRACKS; i++) {
             double x = (i + 0.5) / TRACKS; // 0-1, never exactly 0 or 1
-            double bell = Math.exp(-Math.pow(i - mid, 2) / (2 * sigma * sigma));
-            w[i] = switch (g) {
-                case UNIFORM      -> 1.0;
-                case BELL         -> bell;
-                case REVERSE_BELL -> 1.0 - bell + 0.01;          // small floor so the middle isn't impossible
-                case RIGHT_SKEW   -> x * Math.pow(1 - x, 4);     // peak near low tracks, long tail to the right
-                case LEFT_SKEW    -> Math.pow(x, 4) * (1 - x);   // peak near high tracks, long tail to the left
-            };
+            double bell = Math.exp(-Math.pow(i - mid, 2) / (2 * sigma * sigma)); //had to google how bell curves work exaclty
+            if (g == GlobalSpread.UNIFORM) {
+                w[i] = 1.0;
+            } else if (g == GlobalSpread.BELL) {
+                w[i] = bell;
+            } else if (g == GlobalSpread.REVERSE_BELL) {
+                w[i] = 1.0 - bell + 0.01;          // I tested it without the 0.01 and it made the middle impossible
+            } else if (g == GlobalSpread.RIGHT_SKEW) {
+                w[i] = x * Math.pow(1 - x, 4);     // right skew
+            } else {
+                w[i] = Math.pow(x, 4) * (1 - x);   // left skew
+            }
         }
         return w;
     }
-    
-    double[] localWeights(double[] base, LocalSpread l, int prev, double spread) {
+    // the local weights is basically when you're in a cluster, you increase the weights around where the cluster started
+    // of course if it's reverse clustered you decrease the weights for around when the cluster started.
+    double[] localWeights(double[] base, LocalSpread local, int prev, double spread) {
         double[] w = new double[TRACKS];
         for (int i = 0; i < TRACKS; i++) {
             int d = Math.abs(i - prev);
-            double factor = switch (l) {
-                case RANDOM            -> 1.0;
-                case CLUSTERED         -> Math.exp(-d / spread);        // closer = more likely
-                case REVERSE_CLUSTERED -> 1.0 - Math.exp(-d / spread);  // farther = more likely
-            };
+            double factor;
+            if (local == LocalSpread.RANDOM) {
+                factor = 1.0;
+            } else if (local == LocalSpread.CLUSTERED) {
+                factor = Math.exp(-d / spread);        // clustered
+            } else {
+                factor = 1.0 - Math.exp(-d / spread);  // reverse clustered
+            }
             w[i] = base[i] * factor;
         }
         return w;
     }
 
-
-    int sample(double[] w) {
+    //this is how we actually pick where the random request shows up for the track
+    //for time in and out we do that in main
+    int sample(double[] weights) {
         double total = 0;
-        for (double v : w) total += v;
+        for (double v : weights) total += v;
         double r = rng.nextDouble() * total;
-        for (int i = 0; i < w.length; i++) {
-            r -= w[i];
+        for (int i = 0; i < weights.length; i++) {
+            r -= weights[i];
             if (r < 0) return i;
         }
-        return w.length - 1;  // floating-point rounding safety
+        return weights.length - 1;  // safety for rounding floating point numbers
     }
 
     
@@ -86,15 +95,18 @@ class RequestGenerator {
         return -mean * Math.log(1 - rng.nextDouble());
     }
 
-
+    //n: how many requests, g: global spread type (uniform, bell, etc.), l: localspread(clustering)
+    //max/minclusteres is the range for how big clusters can be, if you want a fixed cluster size set them to be the same
+    //spread is how large the clusters are
+    //gapInCluster is for time between requests in a cluster, gapBetween is for between clusters.
     List<Request> generate(int n, GlobalSpread g, LocalSpread l,
                            int minCluster, int maxCluster, double spread,
                            double gapInCluster, double gapBetweenClusters) {
         double[] base = baseWeights(g);
         List<Request> out = new ArrayList<>();
-        int prev = -1;
+        int prev = -1; //for clustering
         int remaining = 0;
-        double t = 0;
+        double t = 0; //time
 
         while (out.size() < n) {
             boolean newCluster = (remaining == 0);
@@ -102,16 +114,20 @@ class RequestGenerator {
                 remaining = minCluster + rng.nextInt(maxCluster - minCluster + 1);
                 prev = -1;  // first request of a cluster uses only the global spread
             }
-            double[] w;
+            double[] weights;
             if (prev < 0){
-                w = base;
+                weights = base;
             } else {
-                w = localWeights(base, l, prev, spread);
+                weights = localWeights(base, l, prev, spread);
             }
-            int track = sample(w);
+            int track = sample(weights);
 
-            // advance the clock so arrival times actually increase
-            t += newCluster ? expGap(gapBetweenClusters) : expGap(gapInCluster);
+            // advance the clock
+            if (newCluster) {
+                t += expGap(gapBetweenClusters);
+            } else {
+                t += expGap(gapInCluster);
+            }
             out.add(new Request(t, track));
 
             prev = track;
